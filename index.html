@@ -2,237 +2,124 @@
 <html lang="uk">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Heart Bloom — Я люблю тебе</title>
   <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
       background: #050208;
-      color: #ff4fa3;
-      font-family: 'Courier New', Courier, monospace;
-      min-height: 100vh;
-      display: flex;
-      justify-content: center;
-      align-items: center;
       overflow: hidden;
-      position: relative;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
     }
-
-    .scene {
-      position: relative;
-      width: 100vw;
-      height: 100vh;
-      max-width: 600px;
-      max-height: 600px;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-    }
-
-    .phrase {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      font-size: clamp(9px, 2.3vw, 13px);
-      font-weight: bold;
-      white-space: nowrap;
-      color: #ff69b4;
-      text-shadow:
-        0 0 6px rgba(255, 79, 163, 0.9),
-        0 0 14px rgba(255, 20, 147, 0.65);
-      opacity: 0;
-      transform: translate(-50%, -50%) scale(0.5);
-      transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2);
-      pointer-events: none;
-    }
-
-    .phrase.visible {
-      opacity: 1;
-      transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1);
-    }
-
-    .center-badge {
-      position: relative;
-      z-index: 10;
-      padding: 12px 24px;
+    canvas { display: block; width: 100%; height: 100%; }
+    .badge {
+      position: fixed; left: 50%; top: 50%;
+      transform: translate(-50%, -50%) scale(0.9);
+      padding: 12px 26px;
       border-radius: 999px;
-      border: 1.5px solid rgba(255, 105, 180, 0.85);
-      background: rgba(15, 4, 18, 0.72);
-      color: #ffffff;
-      font-family: system-ui, -apple-system, sans-serif;
-      font-size: clamp(15px, 4.2vw, 20px);
+      border: 1.5px solid rgba(255, 105, 180, 0.9);
+      background: rgba(12, 3, 16, 0.85);
+      color: #fff;
+      font-size: clamp(16px, 2.4vw, 24px);
       font-weight: 600;
-      letter-spacing: 0.4px;
-      text-align: center;
-      box-shadow:
-        0 0 18px rgba(255, 79, 163, 0.55),
-        inset 0 0 12px rgba(255, 79, 163, 0.25);
+      box-shadow: 0 0 24px rgba(255, 79, 163, 0.65);
       opacity: 0;
-      transform: scale(0.85);
-      transition: opacity 1s ease, transform 1s ease;
+      transition: opacity 0.8s ease, transform 0.8s ease;
+      pointer-events: none;
+      white-space: nowrap;
     }
-
-    .center-badge.visible {
-      opacity: 1;
-      transform: scale(1);
-      animation: pulse 2.2s ease-in-out infinite;
-    }
-
-    @keyframes pulse {
-      0%, 100% {
-        box-shadow:
-          0 0 18px rgba(255, 79, 163, 0.55),
-          inset 0 0 12px rgba(255, 79, 163, 0.25);
-        transform: scale(1);
-      }
-      50% {
-        box-shadow:
-          0 0 30px rgba(255, 79, 163, 0.9),
-          inset 0 0 18px rgba(255, 79, 163, 0.45);
-        transform: scale(1.04);
-      }
-    }
-
-    .replay-btn {
-      position: fixed;
-      bottom: 24px;
-      padding: 8px 18px;
-      border-radius: 999px;
+    .badge.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    .replay {
+      position: fixed; right: 18px; bottom: 18px;
+      padding: 8px 16px; border-radius: 999px;
       border: 1px solid rgba(255, 105, 180, 0.5);
-      background: rgba(255, 79, 163, 0.12);
-      color: #ff99cc;
-      font-family: system-ui, sans-serif;
-      font-size: 13px;
-      cursor: pointer;
-      backdrop-filter: blur(4px);
-    }
-
-    .replay-btn:active {
-      background: rgba(255, 79, 163, 0.3);
+      background: rgba(255, 79, 163, 0.14);
+      color: #ffb3d9; cursor: pointer; font-size: 13px;
     }
   </style>
 </head>
 <body>
-
-  <div class="scene" id="scene">
-    <div class="center-badge" id="centerBadge">я люблю тебе Іруся</div>
-  </div>
-
-  <button class="replay-btn" id="replayBtn">Повторити</button>
-
+  <canvas id="c"></canvas>
+  <div class="badge" id="badge">я люблю тебе Іруся</div>
+  <button class="replay" id="replay">Повторити</button>
   <script>
-    const scene = document.getElementById('scene');
-    const centerBadge = document.getElementById('centerBadge');
-    const replayBtn = document.getElementById('replayBtn');
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const badge = document.getElementById('badge');
+    const params = new URLSearchParams(location.search);
+    if (params.get('text')) badge.textContent = params.get('text');
 
-    // Підтримка ?text=... у URL
-    const params = new URLSearchParams(window.location.search);
-    const customText = params.get('text');
-    if (customText) {
-      centerBadge.textContent = customText;
-    }
-
-    // Фрази «Я люблю тебе» різними мовами (40 точок по контуру серця)
     const phrases = [
-      "Я люблю тебе",       // Українська
-      "I love you",         // Англійська
-      "Je t'aime",          // Французька
-      "Te amo",             // Іспанська
-      "Ti amo",             // Італійська
-      "Ich liebe dich",     // Німецька
-      "Kocham cię",         // Польська
-      "Miluji tě",          // Чеська
-      "Ľúbim ťa",           // Словацька
-      "Szeretlek",          // Угорська
-      "Te iubesc",          // Румунська
-      "Eu te amo",          // Португальська
-      "Ik hou van jou",     // Нідерландська
-      "Jag älskar dig",     // Шведська
-      "Jeg elsker dig",     // Данська
-      "Jeg elsker deg",     // Норвезька
-      "Rakastan sinua",     // Фінська
-      "Σ' αγαπώ",           // Грецька
-      "Seni seviyorum",     // Турецька
-      "愛してる",            // Японська
-      "사랑해",              // Корейська
-      "我爱你",              // Китайська
-      "मैं तुमसे प्यार करता हूँ", // Гінді
-      "أحبك",               // Арабська
-      "אני אוהב אותך",      // Іврит
-      "Ljubim te",          // Словенська
-      "Volim te",           // Хорватська
-      "Обичам те",          // Болгарська
-      "Aš tave myliu",      // Литовська
-      "Es tevi mīlu",       // Латвійська
-      "Ma armastan sind",   // Естонська
-      "Ég elska þig",       // Ісландська
-      "T'estimo",           // Каталанська
-      "Maite zaitut",       // Баскська
-      "Grá mo chroí",       // Ірландська
-      "Aloha wau iā 'oe",   // Гавайська
-      "Mahal kita",         // Філіппінська
-      "Aku cinta kamu",     // Індонезійська
-      "Anh yêu em",         // В'єтнамська
-      "ฉันรักคุณ"            // Тайська
+      "Я люблю тебе", "I love you", "Je t'aime", "Te amo", "Ti amo",
+      "Ich liebe dich", "Kocham cię", "Eu te amo", "Te iubesc", "Miluji tě",
+      "Szeretlek", "Jag älskar dig", "Jeg elsker deg", "Rakastan sinua",
+      "Seni seviyorum", "愛してる", "사랑해", "我爱你", "أحبك", "Ljubim te",
+      "Volim te", "Обичам те", "Aš tave myliu", "Es tevi mīlu", "Ma armastan sind",
+      "T'estimo", "Mahal kita", "Aku cinta kamu", "Anh yêu em", "ฉันรักคุณ"
     ];
 
-    let elements = [];
-    let timers = [];
+    let w, h, dpr, startTime, rafId;
+    const stepMs = 180;
 
-    function buildHeart() {
-      // Очищаємо попередні таймери та слова
-      timers.forEach(t => clearTimeout(t));
-      timers = [];
-      elements.forEach(el => el.remove());
-      elements = [];
-      centerBadge.classList.remove('visible');
-
-      // Масштаб під екран телефону чи ПК
-      const size = Math.min(window.innerWidth, window.innerHeight, 520);
-      const scale = size / 38;
-
-      const total = phrases.length;
-
-      phrases.forEach((text, i) => {
-        // Параметричне рівняння серця: t від 0 до 2π
-        const t = (i / total) * Math.PI * 2;
-        const x = 16 * Math.pow(Math.sin(t), 3) * scale;
-        const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * scale;
-
-        const el = document.createElement('div');
-        el.className = 'phrase';
-        el.textContent = text;
-        el.style.setProperty('--x', `${x.toFixed(1)}px`);
-        el.style.setProperty('--y', `${y.toFixed(1)}px`);
-        scene.appendChild(el);
-        elements.push(el);
-
-        // Поступова поява по порядку (кожні 140 мс)
-        const timer = setTimeout(() => {
-          el.classList.add('visible');
-        }, i * 140);
-        timers.push(timer);
-      });
-
-      // Показуємо напис у центрі, коли серце складеться
-      const badgeTimer = setTimeout(() => {
-        centerBadge.classList.add('visible');
-      }, total * 140 + 250);
-      timers.push(badgeTimer);
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = canvas.clientWidth; h = canvas.clientHeight;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
-    replayBtn.addEventListener('click', buildHeart);
-    window.addEventListener('resize', () => {
-      // Перерахунок позицій при повороті екрану
-      buildHeart();
-    });
+    function heartPoint(t, scale) {
+      const x = 16 * Math.pow(Math.sin(t), 3);
+      const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+      return { x: w / 2 + x * scale, y: h / 2 + y * scale - 10 };
+    }
 
-    buildHeart();
+    function draw(now) {
+      const elapsed = now - startTime;
+      ctx.clearRect(0, 0, w, h);
+
+      const scale = Math.min(w, h) / 36;
+      const count = phrases.length;
+
+      for (let i = 0; i < count; i++) {
+        const appearAt = i * stepMs;
+        if (elapsed < appearAt) continue;
+
+        const alpha = Math.min((elapsed - appearAt) / 450, 1);
+        const t = (i / count) * Math.PI * 2;
+        const p = heartPoint(t, scale);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = `600 ${Math.max(11, Math.min(15, scale * 0.85))}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = '#ff2a9d';
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = i === 0 ? '#ffffff' : '#ff79be';
+        ctx.fillText(phrases[i], p.x, p.y);
+        ctx.restore();
+      }
+
+      if (elapsed > count * stepMs + 300) {
+        badge.classList.add('show');
+      }
+
+      rafId = requestAnimationFrame(draw);
+    }
+
+    function restart() {
+      cancelAnimationFrame(rafId);
+      badge.classList.remove('show');
+      startTime = performance.now();
+      rafId = requestAnimationFrame(draw);
+    }
+
+    window.addEventListener('resize', resize);
+    document.getElementById('replay').addEventListener('click', restart);
+    resize();
+    restart();
   </script>
 </body>
 </html>

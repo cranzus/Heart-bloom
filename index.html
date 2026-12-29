@@ -1,222 +1,238 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="uk">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-  <title>Heart Bloom</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Heart Bloom — Я люблю тебе</title>
   <style>
-    html, body {
+    * {
+      box-sizing: border-box;
       margin: 0;
       padding: 0;
-      width: 100%;
-      height: 100%;
-      background: #050408;
-      overflow: hidden;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
-    canvas { display: block; width: 100%; height: 100%; }
-    .center-msg {
-      position: fixed;
+
+    body {
+      background: #050208;
+      color: #ff4fa3;
+      font-family: 'Courier New', Courier, monospace;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .scene {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      max-width: 600px;
+      max-height: 600px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .phrase {
+      position: absolute;
       left: 50%;
       top: 50%;
-      transform: translate(-50%, -50%);
-      z-index: 10;
-      pointer-events: none;
-      text-align: center;
-      padding: 10px 22px;
-      border-radius: 999px;
-      background: rgba(12, 5, 14, 0.58);
-      backdrop-filter: blur(4px);
-      border: 1px solid rgba(255, 155, 205, 0.35);
-      color: #fff3f9;
-      font-weight: 700;
-      font-size: clamp(18px, 4.6vw, 34px);
-      letter-spacing: 0.04em;
+      font-size: clamp(9px, 2.3vw, 13px);
+      font-weight: bold;
       white-space: nowrap;
+      color: #ff69b4;
       text-shadow:
-        0 0 10px rgba(255, 95, 170, 0.95),
-        0 0 26px rgba(255, 45, 135, 0.75);
-      box-shadow: 0 0 28px rgba(255, 65, 150, 0.25);
+        0 0 6px rgba(255, 79, 163, 0.9),
+        0 0 14px rgba(255, 20, 147, 0.65);
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.5);
+      transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+      pointer-events: none;
+    }
+
+    .phrase.visible {
+      opacity: 1;
+      transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1);
+    }
+
+    .center-badge {
+      position: relative;
+      z-index: 10;
+      padding: 12px 24px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 105, 180, 0.85);
+      background: rgba(15, 4, 18, 0.72);
+      color: #ffffff;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: clamp(15px, 4.2vw, 20px);
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      text-align: center;
+      box-shadow:
+        0 0 18px rgba(255, 79, 163, 0.55),
+        inset 0 0 12px rgba(255, 79, 163, 0.25);
+      opacity: 0;
+      transform: scale(0.85);
+      transition: opacity 1s ease, transform 1s ease;
+    }
+
+    .center-badge.visible {
+      opacity: 1;
+      transform: scale(1);
+      animation: pulse 2.2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% {
+        box-shadow:
+          0 0 18px rgba(255, 79, 163, 0.55),
+          inset 0 0 12px rgba(255, 79, 163, 0.25);
+        transform: scale(1);
+      }
+      50% {
+        box-shadow:
+          0 0 30px rgba(255, 79, 163, 0.9),
+          inset 0 0 18px rgba(255, 79, 163, 0.45);
+        transform: scale(1.04);
+      }
+    }
+
+    .replay-btn {
+      position: fixed;
+      bottom: 24px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 105, 180, 0.5);
+      background: rgba(255, 79, 163, 0.12);
+      color: #ff99cc;
+      font-family: system-ui, sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+    }
+
+    .replay-btn:active {
+      background: rgba(255, 79, 163, 0.3);
     }
   </style>
 </head>
 <body>
-  <div class="center-msg" id="msg">я люблю тебе Іруся</div>
-  <canvas id="c"></canvas>
+
+  <div class="scene" id="scene">
+    <div class="center-badge" id="centerBadge">я люблю тебе Іруся</div>
+  </div>
+
+  <button class="replay-btn" id="replayBtn">Повторити</button>
+
   <script>
-    const tg = window.Telegram?.WebApp;
-    if (tg) {
-      tg.ready();
-      tg.expand();
-      tg.setHeaderColor?.('#050408');
-      tg.setBackgroundColor?.('#050408');
+    const scene = document.getElementById('scene');
+    const centerBadge = document.getElementById('centerBadge');
+    const replayBtn = document.getElementById('replayBtn');
+
+    // Підтримка ?text=... у URL
+    const params = new URLSearchParams(window.location.search);
+    const customText = params.get('text');
+    if (customText) {
+      centerBadge.textContent = customText;
     }
 
-    const params = new URLSearchParams(location.search);
-    const centerText = (params.get('text') || 'я люблю тебе Іруся').trim() || 'я люблю тебе Іруся';
-    const msgEl = document.getElementById('msg');
-    msgEl.textContent = centerText;
+    // Фрази «Я люблю тебе» різними мовами (40 точок по контуру серця)
+    const phrases = [
+      "Я люблю тебе",       // Українська
+      "I love you",         // Англійська
+      "Je t'aime",          // Французька
+      "Te amo",             // Іспанська
+      "Ti amo",             // Італійська
+      "Ich liebe dich",     // Німецька
+      "Kocham cię",         // Польська
+      "Miluji tě",          // Чеська
+      "Ľúbim ťa",           // Словацька
+      "Szeretlek",          // Угорська
+      "Te iubesc",          // Румунська
+      "Eu te amo",          // Португальська
+      "Ik hou van jou",     // Нідерландська
+      "Jag älskar dig",     // Шведська
+      "Jeg elsker dig",     // Данська
+      "Jeg elsker deg",     // Норвезька
+      "Rakastan sinua",     // Фінська
+      "Σ' αγαπώ",           // Грецька
+      "Seni seviyorum",     // Турецька
+      "愛してる",            // Японська
+      "사랑해",              // Корейська
+      "我爱你",              // Китайська
+      "मैं तुमसे प्यार करता हूँ", // Гінді
+      "أحبك",               // Арабська
+      "אני אוהב אותך",      // Іврит
+      "Ljubim te",          // Словенська
+      "Volim te",           // Хорватська
+      "Обичам те",          // Болгарська
+      "Aš tave myliu",      // Литовська
+      "Es tevi mīlu",       // Латвійська
+      "Ma armastan sind",   // Естонська
+      "Ég elska þig",       // Ісландська
+      "T'estimo",           // Каталанська
+      "Maite zaitut",       // Баскська
+      "Grá mo chroí",       // Ірландська
+      "Aloha wau iā 'oe",   // Гавайська
+      "Mahal kita",         // Філіппінська
+      "Aku cinta kamu",     // Індонезійська
+      "Anh yêu em",         // В'єтнамська
+      "ฉันรักคุณ"            // Тайська
+    ];
 
-    const glyphPhrase = centerText.replace(/\s+/g, '') || 'ялюблютебеІруся';
+    let elements = [];
+    let timers = [];
 
-    const canvas = document.getElementById('c');
-    const ctx = canvas.getContext('2d');
+    function buildHeart() {
+      // Очищаємо попередні таймери та слова
+      timers.forEach(t => clearTimeout(t));
+      timers = [];
+      elements.forEach(el => el.remove());
+      elements = [];
+      centerBadge.classList.remove('visible');
 
-    function resize() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.floor(window.innerWidth * dpr);
-      canvas.height = Math.floor(window.innerHeight * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Масштаб під екран телефону чи ПК
+      const size = Math.min(window.innerWidth, window.innerHeight, 520);
+      const scale = size / 38;
+
+      const total = phrases.length;
+
+      phrases.forEach((text, i) => {
+        // Параметричне рівняння серця: t від 0 до 2π
+        const t = (i / total) * Math.PI * 2;
+        const x = 16 * Math.pow(Math.sin(t), 3) * scale;
+        const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * scale;
+
+        const el = document.createElement('div');
+        el.className = 'phrase';
+        el.textContent = text;
+        el.style.setProperty('--x', `${x.toFixed(1)}px`);
+        el.style.setProperty('--y', `${y.toFixed(1)}px`);
+        scene.appendChild(el);
+        elements.push(el);
+
+        // Поступова поява по порядку (кожні 140 мс)
+        const timer = setTimeout(() => {
+          el.classList.add('visible');
+        }, i * 140);
+        timers.push(timer);
+      });
+
+      // Показуємо напис у центрі, коли серце складеться
+      const badgeTimer = setTimeout(() => {
+        centerBadge.classList.add('visible');
+      }, total * 140 + 250);
+      timers.push(badgeTimer);
     }
-    resize();
-    window.addEventListener('resize', resize);
 
-    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-    const smoothstep = (e0, e1, x) => {
-      const t = clamp((x - e0) / (e1 - e0), 0, 1);
-      return t * t * (3 - 2 * t);
-    };
+    replayBtn.addEventListener('click', buildHeart);
+    window.addEventListener('resize', () => {
+      // Перерахунок позицій при повороті екрану
+      buildHeart();
+    });
 
-    function rotX(x, y, z, a) {
-      const c = Math.cos(a), s = Math.sin(a);
-      return [x, y * c - z * s, y * s + z * c];
-    }
-    function rotY(x, y, z, a) {
-      const c = Math.cos(a), s = Math.sin(a);
-      return [x * c + z * s, y, -x * s + z * c];
-    }
-
-    function shadeToRgb(shade) {
-      const s = clamp(shade, 0, 1.35);
-      if (s < 0.55) {
-        const k = s / 0.55;
-        return [55 + 150 * k, 6 + 22 * k, 36 + 84 * k];
-      }
-      if (s < 1.0) {
-        const k = (s - 0.55) / 0.45;
-        return [205 + 50 * k, 28 + 96 * k, 120 + 66 * k];
-      }
-      const k = clamp((s - 1.0) / 0.35, 0, 1);
-      return [255, 124 + 128 * k, 186 + 68 * k];
-    }
-
-    const start = performance.now();
-
-    function frame(now) {
-      const t = (now - start) / 1000;
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-
-      ctx.fillStyle = '#050408';
-      ctx.fillRect(0, 0, w, h);
-
-      // М'яке серцебиття + розкриття + розліт наприкінці циклу
-      const cycleT = t % 15.0;
-      const beat = 1.0
-        + 0.08 * Math.pow(Math.max(0, Math.sin(t * 3.1)), 6)
-        + 0.04 * Math.sin(t * 1.3);
-      const intro = smoothstep(0.0, 1.6, cycleT);
-      const scatter = cycleT > 11.4 ? smoothstep(11.4, 14.8, cycleT) : 0;
-
-      // Пульсація центрального напису в такт серцю
-      const textScale = (0.94 + 0.08 * beat) * (1.0 - 0.35 * scatter);
-      msgEl.style.transform = `translate(-50%, -50%) scale(${textScale.toFixed(3)})`;
-      msgEl.style.opacity = String(clamp(intro * (1.0 - scatter * 0.65), 0.15, 1));
-
-      const yaw = Math.sin(t * 0.55) * 0.52;
-      const pitch = 0.08 * Math.cos(t * 0.7);
-
-      const cellW = 11;
-      const cellH = 14;
-      const cols = Math.max(24, Math.floor(w / cellW));
-      const rows = Math.max(20, Math.floor(h / cellH));
-      const zbuf = new Float32Array(cols * rows).fill(-1e9);
-      const grid = new Array(cols * rows).fill(null);
-
-      const fov = 2.15;
-      const dist = 3.2;
-      const aspect = (cols / rows) * 0.54;
-
-      // 3D параметричне серце (шари по товщині)
-      const slices = 18;
-      const steps = 110;
-      let idx = 0;
-
-      for (let si = 0; si < slices; si++) {
-        const v = (si / (slices - 1)) * 2 - 1; // [-1, 1]
-        const thickness = Math.sqrt(Math.max(0, 1 - v * v));
-
-        for (let i = 0; i < steps; i++) {
-          const u = (i / steps) * Math.PI * 2;
-          const sinU = Math.sin(u);
-
-          // Класичний контур серця
-          let hx = 16 * Math.pow(sinU, 3);
-          let hy =
-            13 * Math.cos(u)
-            - 5 * Math.cos(2 * u)
-            - 2 * Math.cos(3 * u)
-            - Math.cos(4 * u);
-
-          // Об'ємна оболонка (щоб серце було пухким усередині й яскравим по краях)
-          const shell = 0.78 + 0.22 * Math.abs(v);
-          let x = (hx / 17.5) * shell * beat * (0.4 + 0.6 * intro);
-          let y = (hy / 16.5) * shell * beat * (0.4 + 0.6 * intro) + 0.12;
-          let z = v * 0.42 * (0.35 + 0.65 * Math.abs(sinU)) * beat;
-
-          [x, y, z] = rotX(x, y, z, pitch);
-          [x, y, z] = rotY(x, y, z, yaw);
-
-          if (scatter > 0) {
-            const rLen = Math.hypot(x, y, z) + 1e-5;
-            const push = scatter * 1.65;
-            x += (x / rLen) * push + Math.cos(u + si) * scatter * 0.35;
-            y += (y / rLen) * push + Math.sin(u * 2 + si) * scatter * 0.35;
-            z += (z / rLen) * push;
-          }
-
-          const denom = dist + z;
-          if (denom <= 0.35) continue;
-          const invZ = fov / denom;
-          const sx = Math.floor((0.5 + (x * invZ) / aspect * 0.5) * cols);
-          const sy = Math.floor((0.5 - (y * invZ) * 0.5) * rows);
-          if (sx < 0 || sx >= cols || sy < 0 || sy >= rows) continue;
-
-          const cell = sy * cols + sx;
-          if (z > zbuf[cell]) {
-            zbuf[cell] = z;
-            const light = Math.max(0, x * -0.35 + y * 0.65 + z * 0.75);
-            const rim = (1.0 - thickness) * 0.45;
-            const shade = clamp(0.32 + 0.72 * light + rim, 0.2, 1.3);
-            const ch = (i + si * 7) % 19 === 0 ? '♥' : glyphPhrase[idx % glyphPhrase.length];
-            grid[cell] = [ch, shadeToRgb(shade)];
-          }
-          idx++;
-        }
-      }
-
-      ctx.font = 'bold 12px ui-monospace, Menlo, monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.shadowBlur = 11;
-
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const item = grid[r * cols + c];
-          if (!item) continue;
-          const [ch, [rr, gg, bb]] = item;
-          const col = `rgb(${rr | 0},${gg | 0},${bb | 0})`;
-          ctx.shadowColor = col;
-          ctx.fillStyle = col;
-          ctx.fillText(ch, (c + 0.5) * cellW, (r + 0.5) * cellH);
-        }
-      }
-      ctx.shadowBlur = 0;
-
-      requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
+    buildHeart();
   </script>
 </body>
 </html>
